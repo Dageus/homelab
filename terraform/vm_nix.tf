@@ -1,10 +1,9 @@
 resource "proxmox_virtual_environment_vm" "nixos" {
-  node_name       = "pve"
+  node_name       = var.proxmox
   name            = "nix-playground"
-  vm_id           = 202
   stop_on_destroy = true
 
-  tags = ["playground", "terraform_provisioned"]
+  tags = ["playground", "terraform"]
 
   agent {
     enabled = true
@@ -22,7 +21,6 @@ resource "proxmox_virtual_environment_vm" "nixos" {
     cores   = 2
     sockets = 1
     type    = "host"
-    flags   = ["-aes"] # my host's CPU doesn't support AES
   }
 
   memory {
@@ -34,7 +32,6 @@ resource "proxmox_virtual_environment_vm" "nixos" {
     device = "socket"
   }
 
-  # Main system disk from Debian cloud image
   disk {
     datastore_id = "local"
     import_from  = proxmox_virtual_environment_download_file.nixos_image.id

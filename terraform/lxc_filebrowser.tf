@@ -5,10 +5,9 @@ module "filebrowser" {
 
   container = {
     name      = "filebrowser"
-    vm_id     = 101
-    memory    = 2048
-    disk_size = 8
-    tags      = ["ansible", "terraform", "docker"]
+    memory    = 1024
+    disk_size = 6
+    tags      = ["terraform", "ansible", "docker", "media", "external_disk"]
     mount_points = [
       {
         volume = "/mnt/hdd1"
