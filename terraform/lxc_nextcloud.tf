@@ -5,18 +5,15 @@ module "nextcloud" {
 
   container = {
     name      = "nextcloud",
+    ip_suffix = "220"
     memory    = 2048
     disk_size = 6
     tags      = ["terraform", "ansible", "docker", "media", "external_disk"]
     mount_points = [
       {
-        volume = "drive1"
-        path   = "mounted_drive1"
+        volume = "/mnt/ssd/nextcloud"
+        path   = "/nextcloud_data"
       },
-      {
-        volume = "drive2"
-        path   = "mounted_drive2"
-      }
     ]
   }
 }
