@@ -1,3 +1,4 @@
 services:
   - port: 8080
     subdomain: dash
+    auth_type: none

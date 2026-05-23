@@ -7,7 +7,7 @@ module "authentik" {
     name      = "authentik"
     ip_suffix = "222"
     memory    = 1024
-    disk_size = 6
+    disk_size = 12
     tags      = ["terraform", "ansible", "docker", "authentication"]
   }
 }
