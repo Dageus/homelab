@@ -1,3 +1,4 @@
+.direnv/
 .env
 .ssh/
 .vault_pass.txt

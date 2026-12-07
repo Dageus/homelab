@@ -4,11 +4,11 @@ services:
     network_mode: "host"
     volumes:
       - .:/infrastructure
-      - ./.ssh/ansible:/root/.ssh/ansible:ro
-      - ./.ssh/ansible.pub:/root/.ssh/ansible.pub:ro
+      - ${HOME}/.ssh/ansible:/root/.ssh/ansible:ro
+      - ${HOME}/.ssh/ansible.pub:/root/.ssh/ansible.pub:ro
       - /home/jomouzio/Desktop/projects/homelab:/workspace
     environment:
       - ANSIBLE_CONFIG=/infrastructure/ansible/ansible.cfg
-      - APP_PATH=/workspace/services
+      - APP_CONFIG_PATH=/workspace/services
     stdin_open: true
     tty: true

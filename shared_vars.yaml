@@ -14,12 +14,6 @@ storage_folders:
   - "/mnt/ssd/syncthing"
   - "/mnt/ssd/common"
 
-  # NixOS job-hunting (new, still testing)
-  - path: "/mnt/ssd/job-hunting"
-    owner: "101000"
-    group: "100100"
-    mode: "0700"
-
   # *arr stack (following TRaSH guides)
   - "/mnt/ssd/arr"
 
