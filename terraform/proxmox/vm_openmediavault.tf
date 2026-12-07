@@ -52,7 +52,7 @@ resource "proxmox_virtual_environment_vm" "openmediavault" {
   disk {
     datastore_id      = ""
     interface         = "sata0"
-    path_in_datastore = "/dev/disk/by-id/${var.external_ssd_disk_name}"
+    path_in_datastore = "/dev/disk/by-id/${local.shared.storage_devices[0].id}"
     file_format       = "raw"
     ssd               = true
   }

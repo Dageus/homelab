@@ -1,17 +1,3 @@
-module "authentik" {
-  source = "./modules/docker_lxc"
-
-  lxc_template_vm_id = var.container_docker_template_id
-
-  container = {
-    name      = "authentik"
-    ip_suffix = "222"
-    memory    = 1024
-    disk_size = 12
-    tags      = ["terraform", "ansible", "docker", "authentication"]
-  }
-}
-
 # locals {
 #   host_files = fileset("../ansible/inventories/host_vars", "*.yml")
 #

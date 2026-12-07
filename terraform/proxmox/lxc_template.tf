@@ -2,7 +2,7 @@ resource "proxmox_virtual_environment_container" "docker_template" {
   node_name   = var.proxmox_node
   vm_id       = var.container_docker_template_id
   description = "Debian template with docker pre-installed"
-  tags        = ["template", "terraform", "ansible"]
+  tags        = ["template", "terraform", "ansible", "debian"]
 
 
   unprivileged = true

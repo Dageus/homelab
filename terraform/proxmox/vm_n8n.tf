@@ -37,7 +37,7 @@ resource "proxmox_virtual_environment_vm" "n8n" {
   name            = "n8n"
   stop_on_destroy = true
 
-  tags = ["terraform", "ansible", "cloud-init", "ai"]
+  tags = ["terraform", "ansible", "cloud-init", "ai", "debian"]
 
   agent {
     enabled = true
@@ -80,20 +80,19 @@ resource "proxmox_virtual_environment_vm" "n8n" {
     user_account {
       username = "root"
       keys     = [file(var.ssh_public_key_path)]
-      password = "root"
 
     }
 
     ip_config {
       ipv4 {
-        address = "192.168.1.221/24"
+        address = "${local.lan_prefix}.${local.standalone_guests.n8n.ip_suffix}/24"
         gateway = "192.168.1.1"
       }
     }
 
     ip_config {
       ipv4 {
-        address = "10.10.10.221/16"
+        address = "${local.internal_prefix}.${local.standalone_guests.n8n.ip_suffix}/16"
       }
     }
 
@@ -113,5 +112,5 @@ resource "proxmox_virtual_environment_vm" "n8n" {
   }
 
   # Boot order
-  boot_order = ["virtio0"]
+  boot_order = ["scsi0"]
 }
