@@ -23,11 +23,5 @@ RUN pip install --no-cache-dir ansible proxmoxer requests && \
 
 RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
 
-COPY .ssh/ansible /root/.ssh/ansible
-COPY .ssh/ansible.pub /root/.ssh/ansible.pub
-
-RUN chmod 600 /root/.ssh/ansible && \
-    chmod 644 /root/.ssh/ansible.pub
-
 WORKDIR /infrastructure
 ENTRYPOINT ["/bin/bash"]
