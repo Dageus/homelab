@@ -42,8 +42,8 @@ variable "container" {
     disk_size = number
     tags      = list(string)
     mount_points = optional(list(object({
-      volume = string
-      path   = string
+      volume    = string
+      path      = string
       read_only = optional(bool, false)
     })), [])
   })

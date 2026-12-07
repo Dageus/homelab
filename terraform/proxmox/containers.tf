@@ -199,7 +199,7 @@ locals {
     [for g in values(local.standalone_guests) : g.ip_suffix],
   )
 
-  shared = yamldecode(file("${path.module}/../../shared_vars.yaml"))
+  shared          = yamldecode(file("${path.module}/../../shared_vars.yaml"))
   storage_folders = [for f in local.shared.storage_folders : trimsuffix(try(f.path, f), "/")]
 
   bind_mounts = flatten([
@@ -263,7 +263,7 @@ locals {
         lan_ip       = "${local.lan_prefix}.${local.standalone_guests["job-hunting"].ip_suffix}"
         internal_ip  = null # LAN only
         tags         = proxmox_virtual_environment_container.job_hunting.tags
-        mount_points = [for m in proxmox_virtual_environment_container.job_hunting.mount_point : m.volume]
+        mount_points = [] # data lives on its rootfs
       }
     },
   )

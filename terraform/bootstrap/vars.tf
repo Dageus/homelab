@@ -1,10 +1,3 @@
-variable "cloudflare_api_token" {
-  type        = string
-  sensitive   = true
-  nullable    = false
-  description = "Account token allowed to manage R2 buckets and create account API tokens. Used only by this root."
-}
-
 variable "account_id" {
   type        = string
   nullable    = false

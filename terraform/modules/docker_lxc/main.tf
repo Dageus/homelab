@@ -2,7 +2,7 @@ resource "proxmox_virtual_environment_container" "container" {
   node_name   = var.proxmox_node
   vm_id       = var.container.vm_id
   description = "LXC for ${var.container.name}"
-  # Cloned from the Debian template; the OS tag drives the Ansible group tag_debian.
+
   tags = distinct(concat(var.container.tags, ["debian"]))
 
   start_on_boot = true
@@ -67,9 +67,9 @@ resource "proxmox_virtual_environment_container" "container" {
   dynamic "mount_point" {
     for_each = var.container.mount_points
     content {
-      volume = mount_point.value.volume
-      path   = mount_point.value.path
-      read_only   = mount_point.value.read_only
+      volume    = mount_point.value.volume
+      path      = mount_point.value.path
+      read_only = mount_point.value.read_only
     }
   }
 

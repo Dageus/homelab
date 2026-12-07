@@ -5,7 +5,7 @@ resource "proxmox_download_file" "virtio_drivers" {
   datastore_id = "local"
   node_name    = "pve"
   url          = "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso"
-  file_name = "virtio-win.iso"
+  file_name    = "virtio-win.iso"
 }
 
 resource "proxmox_virtual_environment_file" "windows_11_iso" {
@@ -14,7 +14,7 @@ resource "proxmox_virtual_environment_file" "windows_11_iso" {
   content_type = "iso"
   datastore_id = "local"
   node_name    = "pve"
-  source_file  {
+  source_file {
     path = "${path.module}/assets/Win11_English_x64.iso"
   }
 }
