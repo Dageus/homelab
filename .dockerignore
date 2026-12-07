@@ -1,0 +1,12 @@
+# Nothing secret or stateful belongs in the build context. The image only needs the Dockerfile.
+.git
+.ssh
+.env
+.vault_pass.txt
+**/vault*.yml
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+**/.terraform
+nixos/**/result
+assets

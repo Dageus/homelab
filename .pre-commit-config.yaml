@@ -22,7 +22,7 @@ repos:
             fi
           done' --
         language: system
-        files: '^vault\.yml$'
+        files: 'vault.*\.ya?ml$'
         exclude: '\.vault_pass\.txt$'
 
       - id: forbid-terraform-state
