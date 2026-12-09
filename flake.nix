@@ -23,18 +23,26 @@
       {
         devShells.default = pkgs.mkShell {
           buildInputs = with pkgs; [
-            # ── Infrastructure / Provisioning ──
+            # Infrastructure
             terraform
-            (python3.withPackages (ps: with ps; [ ansible ansible-core proxmoxer requests ]))
+            (python3.withPackages (
+              ps: with ps; [
+                ansible
+                ansible-core
+                proxmoxer
+                requests
+              ]
+            ))
 
-            # pushes NixOS guests (ansible/playbooks/update_pve_and_cts.yml)
+            # NixOS
             nixos-rebuild
 
-            # ── Container tooling ──
+            # Containers
             docker
             docker-compose
 
-            # ── Utilities ──
+            # Utilities
+            sops
             openssh
             jq
             yq
