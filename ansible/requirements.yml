@@ -1,0 +1,14 @@
+---
+# ansible-galaxy install -r requirements.yml   (from ansible/; installs into ./galaxy_roles)
+roles:
+  - name: dageus.caddy_reverse_proxy
+    src: https://github.com/Dageus/ansible-role-caddy-reverse-proxy
+    version: main  # pin to a tag (v1.0.0) once released
+  # Until it's published, link the local checkout instead:
+  #   ln -sfn ~/projects/ansible-role-caddy-reverse-proxy galaxy_roles/dageus.caddy_reverse_proxy
+
+collections:
+  - name: community.general
+  - name: community.proxmox
+  - name: community.docker
+  - name: ansible.posix
