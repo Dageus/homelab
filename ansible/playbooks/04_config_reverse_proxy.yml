@@ -17,6 +17,18 @@
       vars:
         service_name: portainer_agent
 
+    - name: Ensure a Caddyfile and conf.d exist before Caddy first starts
+      block:
+        - ansible.builtin.file:
+            path: /opt/caddy/conf.d
+            state: directory
+            mode: "0755"
+        - ansible.builtin.copy:
+            content: ""
+            dest: /opt/caddy/Caddyfile
+            mode: "0600"
+            force: false
+
     - name: Deploy caddy
       include_role:
         name: docker_service_deploy
@@ -25,7 +37,7 @@
 
     - name: Configure Caddyfiles
       include_role:
-        name: reverse_proxy
+        name: dageus.caddy_reverse_proxy
       vars:
-        domain: "jmnogueira.pt"
-        email: "jomouzio@gmail.com"
+        reverse_proxy_domain: "{{ homelab_domain }}"
+        reverse_proxy_email: "{{ lookup('env', 'ACME_EMAIL') }}"
