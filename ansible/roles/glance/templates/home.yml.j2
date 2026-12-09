@@ -36,7 +36,7 @@
             {%- for svc in ns.services %}
 
               - title: {{ svc.title | default(svc.subdomain | capitalize) }}
-                url: "https://{{ svc.subdomain }}.jmnogueira.pt"
+                url: "https://{{ svc.subdomain }}.{{ homelab_domain }}"
                 icon: "{{ svc.icon | default('si:server') }}"
             {%- endfor %}
 
