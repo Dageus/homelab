@@ -71,6 +71,6 @@ resource "proxmox_virtual_environment_container" "job_hunting" {
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes = [operating_system]
+    ignore_changes  = [operating_system]
   }
 }

@@ -145,7 +145,7 @@ locals {
       vm_id     = 120
       ip_suffix = 222
       memory    = 1024
-      disk_size = 12
+      disk_size = 16
       tags      = ["terraform", "ansible", "docker", "authentication"]
     }
     gatus = {
@@ -188,8 +188,9 @@ locals {
   }
 
   standalone_guests = {
-    n8n         = { ip_suffix = 223, os = "debian", type = "qemu" } # vm_n8n.tf
-    job-hunting = { ip_suffix = 208, os = "nixos", type = "lxc" }   # lxc_job_hunting.tf
+    n8n         = { ip_suffix = 223, os = "debian", type = "qemu" }
+    job-hunting = { ip_suffix = 208, os = "nixos", type = "lxc" }
+    terraria    = { ip_suffix = 224, os = "debian", type = "lxc" }
   }
 
   enabled_containers = { for name, c in local.containers : name => c if try(c.enabled, true) }
@@ -242,7 +243,7 @@ locals {
         os           = "debian"
         lan_ip       = "${local.lan_prefix}.${c.ip_suffix}"
         internal_ip  = "${local.internal_prefix}.${c.ip_suffix}"
-        tags         = c.tags
+        tags         = sort(c.tags)
         mount_points = [for m in try(c.mount_points, []) : m.volume]
       }
     },
@@ -253,7 +254,7 @@ locals {
         os           = local.standalone_guests.n8n.os
         lan_ip       = "${local.lan_prefix}.${local.standalone_guests.n8n.ip_suffix}"
         internal_ip  = "${local.internal_prefix}.${local.standalone_guests.n8n.ip_suffix}"
-        tags         = proxmox_virtual_environment_vm.n8n.tags
+        tags         = sort(proxmox_virtual_environment_vm.n8n.tags)
         mount_points = []
       }
       job-hunting = {
@@ -262,8 +263,17 @@ locals {
         os           = local.standalone_guests["job-hunting"].os
         lan_ip       = "${local.lan_prefix}.${local.standalone_guests["job-hunting"].ip_suffix}"
         internal_ip  = null # LAN only
-        tags         = proxmox_virtual_environment_container.job_hunting.tags
+        tags         = sort(proxmox_virtual_environment_container.job_hunting.tags)
         mount_points = [] # data lives on its rootfs
+      }
+      terraria = {
+        vm_id        = proxmox_virtual_environment_container.terraria.vm_id
+        type         = local.standalone_guests.terraria.type
+        os           = local.standalone_guests.terraria.os
+        lan_ip       = "${local.lan_prefix}.${local.standalone_guests.terraria.ip_suffix}"
+        internal_ip  = null # LAN only
+        tags         = sort(proxmox_virtual_environment_container.terraria.tags)
+        mount_points = []
       }
     },
   )

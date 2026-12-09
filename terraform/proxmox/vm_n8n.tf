@@ -79,7 +79,7 @@ resource "proxmox_virtual_environment_vm" "n8n" {
 
     user_account {
       username = "root"
-      keys     = [file(var.ssh_public_key_path)]
+      keys     = [trimspace(file(var.ssh_public_key_path))]
 
     }
 
