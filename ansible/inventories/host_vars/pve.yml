@@ -1,3 +1,7 @@
 services:
   - subdomain: pve
     port: 8006
+    title: Proxmox
+    scheme: https
+    tls_skip_verify: true
+    access: lan

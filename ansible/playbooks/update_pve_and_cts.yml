@@ -1,35 +1,59 @@
 ---
-- name: Proxmox & Container Maintenance
+# OS is declared by Terraform tags (tag_debian / tag_nixos), not detected:
+# NixOS guests have no apt and no /usr/bin/python3.
+#   ansible-playbook playbooks/update_pve_and_cts.yml [--limit tag_nixos]
+
+- name: Update Proxmox host
   hosts: proxmox_nodes
   become: true
   tasks:
-
-    - name: Update Hypervisor (Proxmox Host)
-      apt:
-        update_cache: yes
+    - name: Upgrade packages
+      ansible.builtin.apt:
+        update_cache: true
         upgrade: dist
-        autoremove: yes
-        clean: yes
+        autoremove: true
+        autoclean: true
 
-    - name: Update PVE Appliance metadata
-      command: pveam update
-
-    - name: Get list of running LXCs
-      command: pct list
-      register: lxc_list
+    - name: Refresh container template index
+      ansible.builtin.command: pveam update
       changed_when: false
 
-    - name: Update each running container
-      community.general.proxmox_exec:
-        vmid: "{{ item.split()[0] }}"
-        command: "sh -c 'apt update && apt dist-upgrade -y && apt autoremove -y'"
-      # This loop filters the header and only picks 'running' containers
-      loop: "{{ lxc_list.stdout_lines[1:] }}"
-      when: "'running' in item"
-      register: lxc_updates
+    - name: Find the newest installed kernel
+      ansible.builtin.shell: ls -t /boot/vmlinuz-* | head -n1 | sed 's#^/boot/vmlinuz-##'
+      register: pve_newest_kernel
+      changed_when: false
 
-    - name: Summary of updated containers
-      debug:
-        msg: "Updated LXC ID: {{ item.item.split()[0] }}"
-      loop: "{{ lxc_updates.results }}"
-      when: item.skipped is not defined
+    - name: Report pending reboot (not rebooted automatically)
+      ansible.builtin.debug:
+        msg: "Running {{ ansible_facts.kernel }}, installed {{ pve_newest_kernel.stdout }}: reboot the host when convenient."
+      when: pve_newest_kernel.stdout != ansible_facts.kernel
+
+- name: Update Debian guests
+  hosts: tag_debian:!tag_template
+  become: true
+  serial: 3 # don't take every service down at once
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+        autoremove: true
+        autoclean: true
+
+- name: Update NixOS guests
+  hosts: tag_nixos
+  gather_facts: false
+  serial: 1
+  vars:
+    # nixos/<hostname>/ holds each guest's flake; flake.lock pins what gets deployed.
+    # Bump it first with: nix flake update --flake path:nixos/<hostname>
+    nixos_flake_dir: "{{ playbook_dir }}/../../nixos/{{ inventory_hostname }}"
+  tasks:
+    - name: Rebuild from the pinned flake (built on the controller, pushed over SSH)
+      delegate_to: localhost
+      ansible.builtin.command: >
+        nixos-rebuild switch
+        --flake path:{{ nixos_flake_dir }}#{{ inventory_hostname }}
+        --target-host root@{{ ansible_host }}
+      register: nixos_rebuild
+      changed_when: "'activating the configuration' in nixos_rebuild.stderr"

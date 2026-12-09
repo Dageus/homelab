@@ -3,3 +3,8 @@ services:
     subdomain: jellyfin
     icon: sh:jellyfin
     auth_type: oidc
+
+backup:
+  excludes:
+    - /docker/appdata/jellyfin/cache
+    - /docker/appdata/jellyfin/log

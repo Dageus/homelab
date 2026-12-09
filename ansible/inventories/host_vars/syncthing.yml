@@ -4,3 +4,8 @@ services:
     icon: sh:syncthing
     title: Syncthing
     auth_type: proxy
+
+app_dir_perms:
+  - path: /mnt/syncthing_data
+    owner: "1000"
+    group: "1000"

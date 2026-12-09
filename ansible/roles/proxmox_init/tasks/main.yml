@@ -3,6 +3,7 @@
   setup:
     gather_subset:
       - 'processor'
+  tags: [always]
 
 - name: Mask sleep and suspend targets
   service:
@@ -14,23 +15,56 @@
     - suspend.target
     - hibernate.target
     - hybrid-sleep.target
+  tags: [hardware]
 
-- include_tasks: mounts.yml
+- name: Mounts, datastores and app folders
+  ansible.builtin.include_tasks:
+    file: mounts.yml
+    apply: { tags: [mounts] }
+  tags: [mounts]
 
-- include_tasks: ups.yml
+- name: UPS (NUT)
+  ansible.builtin.include_tasks:
+    file: ups.yml
+    apply: { tags: [ups] }
   when: pve_configure_ups | default(false)
+  tags: [ups]
 
-- include_tasks: repository.yml
+- name: Repositories and full upgrade
+  ansible.builtin.include_tasks:
+    file: repository.yml
+    apply: { tags: [repos] }
   when: pve_manage_repos | default(false)
+  tags: [repos]
 
-- include_tasks: network.yml
+- name: Network (rewrites /etc/network/interfaces, ifreload)
+  ansible.builtin.include_tasks:
+    file: network.yml
+    apply: { tags: [network] }
+  tags: [network]
 
-- include_tasks: hardware.yml
+- name: Hardware tuning (may edit GRUB and reboot)
+  ansible.builtin.include_tasks:
+    file: hardware.yml
+    apply: { tags: [hardware] }
+  tags: [hardware]
 
-- include_tasks: storage.yml
+- name: Storage tuning (merges local-lvm on first run)
+  ansible.builtin.include_tasks:
+    file: storage.yml
+    apply: { tags: [storage] }
+  tags: [storage]
 
-- include_tasks: tweaks.yml
+- name: UI tweaks
+  ansible.builtin.include_tasks:
+    file: tweaks.yml
+    apply: { tags: [tweaks] }
   when: pve_remove_subscription_nag | default(false)
+  tags: [tweaks]
 
-- include_tasks: security.yml
+- name: API identities and SSH hardening
+  ansible.builtin.include_tasks:
+    file: security.yml
+    apply: { tags: [security] }
   when: pve_create_api_tokens | default(false)
+  tags: [security]

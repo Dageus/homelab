@@ -4,3 +4,9 @@ services:
     icon: sh:paperless-ngx
     title: Paperless NGX
     auth_type: proxy
+
+backup:
+  dumps:
+    - { engine: postgres, container: paperless-db-1 }
+  excludes:
+    - /var/lib/docker/volumes/paperless_redisdata

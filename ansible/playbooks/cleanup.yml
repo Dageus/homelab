@@ -1,0 +1,78 @@
+---
+#   ansible-playbook playbooks/cleanup.yml --tags docker        # recurring: unused images, build cache
+
+- name: Remove legacy Proxmox credentials
+  hosts: proxmox_nodes
+  become: true
+  tags: [never, legacy_auth]
+  vars:
+    legacy_tokens:
+      - { user: "root@pam", token: "automation" }
+      - { user: "root@pam", token: "terraform" }
+    legacy_user: "provisioner@pve"
+    legacy_role: "TerraformAdmin"
+    legacy_env_keys: [PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET, PROXMOX_VE_API_TOKEN]
+  tasks:
+    - name: List root@pam tokens
+      ansible.builtin.command: pveum user token list root@pam --output-format json
+      register: root_tokens
+      changed_when: false
+
+    - name: Revoke legacy root@pam tokens
+      ansible.builtin.command: "pveum user token remove {{ item.user }} {{ item.token }}"
+      loop: "{{ legacy_tokens }}"
+      when: item.token in (root_tokens.stdout | from_json | map(attribute='tokenid') | list)
+
+    - name: Delete legacy provisioner user (its tokens go with it)
+      ansible.builtin.command: "pveum user delete {{ legacy_user }}"
+      register: legacy_user_delete
+      failed_when:
+        - legacy_user_delete.rc != 0
+        - "'does not exist' not in legacy_user_delete.stderr"
+      changed_when: legacy_user_delete.rc == 0
+
+    - name: Delete legacy role
+      ansible.builtin.command: "pveum role delete {{ legacy_role }}"
+      register: legacy_role_delete
+      failed_when:
+        - legacy_role_delete.rc != 0
+        - "'does not exist' not in legacy_role_delete.stderr"
+      changed_when: legacy_role_delete.rc == 0
+
+    - name: Remove legacy token lines from the controller .env
+      delegate_to: localhost
+      run_once: true
+      become: false
+      ansible.builtin.lineinfile:
+        path: "{{ inventory_dir }}/../../.env"
+        regexp: "^{{ item }}="
+        state: absent
+      loop: "{{ legacy_env_keys }}"
+
+    - name: Remove the now-unused vault file for the provisioner token
+      delegate_to: localhost
+      run_once: true
+      become: false
+      ansible.builtin.file:
+        path: "{{ inventory_dir }}/group_vars/proxmox_nodes/vault_token.yml"
+        state: absent
+
+- name: Prune Docker leftovers on Docker guests
+  hosts: tag_docker
+  become: true
+  tags: [never, docker]
+  tasks:
+    - name: Remove dangling/unused images, stopped containers, networks and build cache
+      community.docker.docker_prune:
+        containers: true
+        images: true
+        images_filters:
+          dangling: false
+        networks: true
+        builder_cache: true
+        volumes: false
+      register: docker_prune
+
+    - name: Report reclaimed space
+      ansible.builtin.debug:
+        msg: "{{ ((docker_prune.images_space_reclaimed | default(0)) + (docker_prune.builder_cache_space_reclaimed | default(0))) | human_readable }} reclaimed"

@@ -1,0 +1,4 @@
+---
+# Debian guests (docker LXCs, the template, n8n). Tag set by Terraform.
+# NixOS guests have no /usr/bin/python3, so this must not live in group_vars/all.
+ansible_python_interpreter: /usr/bin/python3

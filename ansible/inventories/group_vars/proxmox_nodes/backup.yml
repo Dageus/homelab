@@ -1,0 +1,14 @@
+---
+restic_backup_repository: "s3:https://d70a2adbb2dee4166ea32a133d0ffc3b.eu.r2.cloudflarestorage.com/homelab-backups/restic"
+restic_backup_password: "{{ vault_restic_password }}"
+restic_backup_s3_access_key_id: "{{ vault_restic_s3_access_key_id }}"
+restic_backup_s3_secret_access_key: "{{ vault_restic_s3_secret_access_key }}"
+
+restic_backup_host_paths:
+  - /etc
+  - /root
+  - /mnt/ssd
+restic_backup_host_excludes:
+  - /mnt/ssd/arr
+  - /mnt/ssd/immich/encoded-video
+  - /mnt/ssd/images

@@ -36,12 +36,10 @@ N/A
 
 - `pve_remove_subscription_nag`: If the subscription nag is to be removed
 
-- `pve_api_user`: The name of the API user to be created
+- `pve_create_api_tokens`: Creates the read-only `PVEAuditor` user and token used by the dynamic inventory, and writes the token to the repo `.env`
 
-- `pve_api_password`: The password of the API user to be created
+- `pve_inventory_user` / `pve_inventory_token_name`: Name of that user (`ansible-inventory@pve`) and token (`inventory`)
 
-- `pve_api_token`: The name of the API token to be created
+- `pve_inventory_token_rotate`: Set to `true` to recreate the token, for example after losing `.env`
 
-- `pve_create_api_tokens`: If API tokens are to be created
-
-- `pve_create_root_api_token`: If an API token for `root@pam` is to be created
+- Every step is tagged (`mounts, ups, repos, network, hardware, storage, tweaks, security`), so a live host can run only some of them

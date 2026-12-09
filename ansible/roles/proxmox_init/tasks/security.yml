@@ -1,92 +1,61 @@
 ---
-- name: Create Terraform Admin role
-  ansible.builtin.shell: >
-    pveum role add TerraformAdmin -privs
-    "VM.Allocate VM.Clone VM.Config.CDROM VM.Config.Cloudinit VM.Config.CPU
-    VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network
-    VM.Config.Options VM.Audit VM.PowerMgmt Datastore.Allocate
-    Datastore.AllocateSpace Datastore.Audit SDN.Use Sys.Audit Sys.Modify"
-  register: role_result
+- name: Inventory | Create read-only user
+  ansible.builtin.command: >
+    pveum user add {{ pve_inventory_user }}
+    --comment "Ansible dynamic inventory (read-only)"
+  register: inventory_user
   failed_when:
-    - role_result.rc != 0
-    - "'already exists' not in role_result.stderr"
-  changed_when: role_result.rc == 0
+    - inventory_user.rc != 0
+    - "'already exists' not in inventory_user.stderr"
+  changed_when: inventory_user.rc == 0
 
-- name: Debug Variable Visibility
-  ansible.builtin.debug:
-    msg: "The user is {{ pve_api_user }} and the password variable is defined: {{ pve_api_password is defined }}"
+- name: Inventory | Grant PVEAuditor on /
+  ansible.builtin.command: >
+    pveum acl modify / --users {{ pve_inventory_user }} --roles PVEAuditor
+  changed_when: false # idempotent: re-applying the same ACL is a no-op
 
-- name: Create Terraform Service User
-  ansible.builtin.shell: |
-    pveum user add {{ pve_api_user }}@pve --password "{{ pve_api_password }}"
-  register: user_creation
-  failed_when:
-    - user_creation.rc != 0
-    - "'already exists' not in user_creation.stderr"
-  changed_when: user_creation.rc == 0
-
-- name: Assign TerraformAdmin role to Service User at Datacenter root
-  ansible.builtin.shell: >
-    pveum acl modify / -user {{ pve_api_user }}@pve -role TerraformAdmin
-  register: acl_result
-  changed_when: acl_result.rc == 0
-
-- name: Check if API Token exists
-  ansible.builtin.shell: "pveum user token list {{ pve_api_user }}@pve | grep -q '{{ pve_api_token_name }}'"
-  register: token_check
-  failed_when: false
+- name: Inventory | List existing tokens
+  ansible.builtin.command: >
+    pveum user token list {{ pve_inventory_user }} --output-format json
+  register: inventory_tokens
   changed_when: false
 
-- name: Generate API Token
-  ansible.builtin.shell: "pveum user token add {{ pve_api_user }}@pve {{ pve_api_token_name }} --privsep 0"
-  register: token_output
+- name: Inventory | Remove token for rotation
+  ansible.builtin.command: >
+    pveum user token remove {{ pve_inventory_user }} {{ pve_inventory_token_name }}
   when:
-    - token_check.rc != 0
-    - not pve_create_root_api_token
-  no_log: false
+    - pve_inventory_token_rotate | bool
+    - pve_inventory_token_name in (inventory_tokens.stdout | from_json | map(attribute='tokenid') | list)
 
-- name: Extract Token Secret and Save to Vault
+- name: Inventory | Create token
+  ansible.builtin.command: >
+    pveum user token add {{ pve_inventory_user }} {{ pve_inventory_token_name }}
+    --privsep 0 --comment "Ansible dynamic inventory" --output-format json
+  register: inventory_token
+  no_log: true
+  when: >-
+    pve_inventory_token_rotate | bool
+    or pve_inventory_token_name not in (inventory_tokens.stdout | from_json | map(attribute='tokenid') | list)
+
+- name: Inventory | Save token to .env on the controller
   delegate_to: localhost
   run_once: true
-  ansible.builtin.shell: |
-    SECRET=$(echo '{{ token_output.stdout }}' | grep -oE '[a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12}')
-    mkdir -p ../group_vars/proxmox_nodes
-    echo "vault_proxmox_token: \"$SECRET\"" > ../group_vars/proxmox_nodes/vault_token.yml
-    ansible-vault encrypt ../group_vars/proxmox_nodes/vault_token.yml
-  when:
-    - token_output is changed
-    - token_output.stdout is defined
-    - not pve_create_root_api_token
-
-- name: Generate Root API Token
-  ansible.builtin.shell: "pveum user token add root@pam automation --privsep 0"
-  register: root_token_output
-  failed_when:
-    - root_token_output.rc != 0
-    - "'already exists' not in root_token_output.stderr"
-  changed_when: root_token_output.rc == 0
-  when: pve_create_root_api_token
-
-- name: Extract and Save Root Token
-  delegate_to: localhost
-  run_once: true
-  ansible.builtin.shell: |
-    SECRET=$(echo '{{ root_token_output.stdout }}' | grep -oE '[a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12}')
-    mkdir -p ../group_vars/proxmox_nodes
-    echo "vault_proxmox_token: \"$SECRET\"" > ../group_vars/proxmox_nodes/vault_token.yml
-    ansible-vault encrypt ../group_vars/proxmox_nodes/vault_token.yml
-    # .env
-    echo "PROXMOX_TOKEN_ID=root@pam!terraform" > ../../.env
-    echo "PROXMOX_TOKEN_SECRET=$SECRET" >> ../../.env
-    echo "PROXMOX_VE_API_TOKEN=root@pam!terraform=$SECRET" >> ../../.env
-  when:
-    - root_token_output is changed
-    - pve_create_root_api_token
-
-- name: DISPLAY API TOKEN SECRET
-  debug:
-    msg: "SECRET: {{ token_output.stdout_lines | select('match', '.*value:.*') | list }}"
-  when: token_check.rc == 0 and token_output is changed
+  become: false
+  no_log: true
+  ansible.builtin.lineinfile:
+    path: "{{ pve_env_file }}"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    create: true
+    mode: "0600"
+  loop:
+    - key: PROXMOX_INVENTORY_USER
+      value: "{{ pve_inventory_user }}"
+    - key: PROXMOX_INVENTORY_TOKEN_ID
+      value: "{{ pve_inventory_token_name }}"
+    - key: PROXMOX_INVENTORY_TOKEN_SECRET
+      value: "{{ (inventory_token.stdout | from_json).value }}"
+  when: inventory_token is changed
 
 - name: Ensure Ansible SSH keypair exists on local machine
   openssh_keypair:

@@ -1,0 +1,9 @@
+backup:
+  paths:
+    - /home
+    - /root
+    - /var/lib
+  excludes:
+    - "*/node_modules"
+    - "*/.cache"
+    - /var/lib/nixos

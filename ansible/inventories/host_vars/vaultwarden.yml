@@ -4,3 +4,7 @@ services:
     icon: sh:vaultwarden
     title: Vaultwarden
     auth_type: none
+
+backup:
+  dumps:
+    - { engine: sqlite, path: /opt/vaultwarden/vw-data/db.sqlite3, name: vaultwarden }

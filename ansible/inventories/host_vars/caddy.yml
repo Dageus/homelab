@@ -1,0 +1,3 @@
+backup:
+  excludes:
+    - /var/lib/docker/volumes/caddy_caddy-logs

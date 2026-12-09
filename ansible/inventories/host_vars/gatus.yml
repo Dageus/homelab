@@ -4,3 +4,5 @@ services:
     icon: sh:gatus
     auth_type: none
     disable_logs: true
+    headers_up:
+      X-Real-IP: "{remote_host}"

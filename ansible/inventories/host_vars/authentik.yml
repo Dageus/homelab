@@ -4,3 +4,7 @@ services:
     icon: sh:authentik
     title: Authentik
     auth_type: oidc
+
+backup:
+  dumps:
+    - { engine: postgres, container: authentik-postgresql-1 }
