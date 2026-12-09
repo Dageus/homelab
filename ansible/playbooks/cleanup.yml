@@ -1,5 +1,5 @@
 ---
-#   ansible-playbook playbooks/cleanup.yml --tags docker        # recurring: unused images, build cache
+#   ansible-playbook playbooks/cleanup.yml --tags docker        # recurring: unused images, build cache, oversized logs
 
 - name: Remove legacy Proxmox credentials
   hosts: proxmox_nodes
@@ -76,3 +76,18 @@
     - name: Report reclaimed space
       ansible.builtin.debug:
         msg: "{{ ((docker_prune.images_space_reclaimed | default(0)) + (docker_prune.builder_cache_space_reclaimed | default(0))) | human_readable }} reclaimed"
+
+    - name: Find oversized json-file container logs
+      ansible.builtin.find:
+        paths: /var/lib/docker/containers
+        patterns: "*-json.log"
+        recurse: true
+        size: 200m
+      register: docker_big_logs
+
+    - name: Truncate them
+      ansible.builtin.command: "truncate -s 0 {{ item.path }}"
+      loop: "{{ docker_big_logs.files }}"
+      loop_control:
+        label: "{{ item.path | dirname | basename | truncate(12, end='') }} ({{ item.size | human_readable }})"
+      changed_when: true
