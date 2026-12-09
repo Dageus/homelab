@@ -9,5 +9,26 @@
     src: app.yml.j2
     dest: "/opt/gatus/config/{{ item }}.yml"
   loop: "{{ groups['all'] }}"
-  when: hostvars[item]['services'] is defined
-  notify: Reload Gatus
+  when: >-
+    (hostvars[item]['services'] | default([]) | selectattr('proxy', 'undefined') | list
+     + hostvars[item]['services'] | default([]) | selectattr('proxy', 'defined') | rejectattr('proxy', 'sameas', false) | list)
+    | length > 0
+  register: gatus_endpoint_files
+  notify: Restart Gatus
+
+- name: Find endpoint files on the host
+  ansible.builtin.find:
+    paths: /opt/gatus/config
+    patterns: "*.yml"
+    excludes: config.yml
+  register: gatus_existing
+
+- name: Remove endpoint files of hosts that no longer have checks
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ gatus_existing.files | map(attribute='path')
+       | reject('in', gatus_endpoint_files.results | rejectattr('skipped', 'defined') | map(attribute='dest') | list)
+       | list }}
+  notify: Restart Gatus

@@ -1,3 +1,5 @@
 ---
-- name: Reload Gatus
-  shell: docker kill -s SIGHUP gatus
+- name: Restart Gatus
+  community.docker.docker_compose_v2:
+    project_src: /opt/gatus
+    state: restarted

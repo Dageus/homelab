@@ -1,12 +1,24 @@
-{% set app_ip = hostvars[item]['ansible_host'] %}
-
+{% set upstream_ip = (tf_guests | default({}))[item].lan_ip | default(hostvars[item].ansible_host | default(item)) %}
 endpoints:
-{% for svc in hostvars[item]['services'] %}
+{% for svc in hostvars[item]['services'] if svc.proxy | default(true) %}
+{%   set direct = (svc.auth_type | default('proxy')) == 'proxy' or (svc.access | default('public')) == 'lan' %}
   - name: {{ svc.title | default(svc.subdomain | capitalize) }}
-    url: https://{{ svc.subdomain }}.{{ domain }}
     interval: 30s
+{%   if direct %}
+    url: {{ svc.scheme | default('http') }}://{{ upstream_ip }}:{{ svc.port }}
+{%     if svc.tls_skip_verify | default(false) %}
+    client:
+      insecure: true
+{%     endif %}
+    conditions:
+      - "[CONNECTED] == true"
+      # Anonymous requests may get 401/30x from the app's own login: only 5xx counts as down.
+      - "[STATUS] < 500"
+{%   else %}
+    url: https://{{ svc.subdomain }}.{{ domain }}
     conditions:
       - "[STATUS] == 200"
+{%   endif %}
       - "[RESPONSE_TIME] < 500"
 
 {% endfor %}

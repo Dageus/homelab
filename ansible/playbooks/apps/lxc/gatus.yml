@@ -27,4 +27,4 @@
       include_role:
         name: gatus
       vars:
-        domain: "jmnogueira.pt"
+        domain: "{{ homelab_domain }}"
