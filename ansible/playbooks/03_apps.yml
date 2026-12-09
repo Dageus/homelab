@@ -3,7 +3,6 @@
 - import_playbook: apps/lxc/actual_budget.yml
 - import_playbook: apps/lxc/adguard.yml
 # still don't know how to mess with hugo, do this LATER
-# - import_playbook: apps/blog.yml
 - import_playbook: apps/lxc/byte_stash.yml
 - import_playbook: apps/lxc/cloudflared.yml
 - import_playbook: apps/lxc/immich.yml
