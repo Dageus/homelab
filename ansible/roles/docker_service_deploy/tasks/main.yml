@@ -11,17 +11,64 @@
     state: present
     update_cache: yes
 
+# Docker's default json-file log driver never rotates: one chatty container filled Syncthing's
+# whole disk. "local" rotates (and compresses) by default; these limits keep it small.
+- name: Rotate container logs
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "log-driver": "local",
+        "log-opts": { "max-size": "10m", "max-file": "3" }
+      }
+    mode: '0644'
+  register: docker_daemon_config
+
+- name: Restart Docker to apply the logging defaults
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+  when: docker_daemon_config is changed
+
 - name: Ensure target directory exists for {{ service_name }}
   ansible.builtin.file:
     path: "/opt/{{ service_name }}"
     state: directory
     mode: '0755'
 
-- name: Copy docker-compose and env files
-  copy:
-    src: "{{ app_config_path }}/{{ service_name }}/"
-    dest: /opt/{{ service_name }}/
+# apps/<service>/ is copied as-is, except secrets/: those files are sops-encrypted in git and are
+# decrypted on the controller into the place the compose file expects (secrets/.env -> .env).
+- name: List the app's files
+  ansible.builtin.set_fact:
+    _app_files: "{{ query('community.general.filetree', app_config_path ~ '/' ~ service_name) }}"
+
+- name: Create the app's directories
+  ansible.builtin.file:
+    path: "/opt/{{ service_name }}/{{ item.path }}"
+    state: directory
+    mode: '0755'
+  loop: "{{ _app_files | selectattr('state', 'eq', 'directory') | rejectattr('path', 'match', '^secrets(/|$)') | list }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Copy the app's files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/opt/{{ service_name }}/{{ item.path }}"
     mode: '0600'
+  loop: "{{ _app_files | selectattr('state', 'eq', 'file') | rejectattr('path', 'match', '^secrets/') | list }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Decrypt the app's secrets into place (sops)
+  ansible.builtin.copy:
+    content: "{{ lookup('community.sops.sops', item.src) }}\n"
+    dest: "/opt/{{ service_name }}/{{ item.path | regex_replace('^secrets/', '') }}"
+    mode: '0600'
+  loop: "{{ _app_files | selectattr('state', 'eq', 'file') | selectattr('path', 'match', '^secrets/') | list }}"
+  loop_control:
+    label: "{{ item.path }}"
+  no_log: true
 
 - name: Ensure custom app directories exist with correct permissions
   ansible.builtin.file:
@@ -38,7 +85,9 @@
     project_src: "/opt/{{ service_name }}"
     state: present
     remove_orphans: yes
-    pull: always
+    pull: "{{ docker_service_pull }}"
+    # Log settings only apply to new containers: recreate once when they change.
+    recreate: "{{ 'always' if docker_daemon_config is changed else 'auto' }}"
   register: output
   when: start_container
 

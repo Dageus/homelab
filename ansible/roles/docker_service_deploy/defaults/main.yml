@@ -1,4 +1,7 @@
 ---
 service_name: "immich"
-app_config_path: "/home/jomouzio/Desktop/projects/homelab/services"
+app_config_path: "{{ inventory_dir }}/../../apps"   # group_vars/all overrides this
 start_container: true
+# missing: only pull images that aren't on the host yet (config changes never upgrade apps)
+# always:  upgrade to whatever the tags point at now, e.g. -e docker_service_pull=always
+docker_service_pull: missing

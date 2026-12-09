@@ -25,6 +25,19 @@ repos:
         files: 'vault.*\.ya?ml$'
         exclude: '\.vault_pass\.txt$'
 
+      - id: check-sops-encrypted
+        name: check app secrets are sops-encrypted
+        entry: |
+          bash -c '
+          for f in "$@"; do
+            if ! grep -q "^sops_mac=ENC\[" "$f"; then
+              echo "ERROR: $f is not sops-encrypted (run: sops -e -i $f)"
+              exit 1
+            fi
+          done' --
+        language: system
+        files: '^apps/[^/]+/secrets/'
+
       - id: forbid-terraform-state
         name: prevent committing terraform state
         entry: |

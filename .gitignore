@@ -54,3 +54,10 @@ nixos/**/result
 
 # Terraform partial backend config (account-specific)
 backend.hcl
+
+# Roles installed from ansible/requirements.yml
+ansible/galaxy_roles/
+
+# App secrets are committed sops-encrypted (pre-commit checks they really are); plaintext .env stays ignored
+!apps/*/secrets/
+!apps/*/secrets/*

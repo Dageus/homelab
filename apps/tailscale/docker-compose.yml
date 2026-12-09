@@ -1,0 +1,26 @@
+services:
+  tailscale:
+    image: tailscale/tailscale
+    container_name: tailscale
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - TS_AUTHKEY=${AUTH_KEY}
+      - TS_ROUTES=192.168.1.0/24
+      - TS_HOSTNAME=adguard-dns
+      - TS_EXTRA_ARGS=--advertise-exit-node --advertise-tags=tag:container
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+    cap_add:
+      # these were on the example config
+      - net_admin
+      - net_raw
+      # these are mine
+      - NET_ADMIN
+      - SYS_MODULE
+    volumes:
+      - tailscale_data:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+
+volumes:
+  tailscale_data:

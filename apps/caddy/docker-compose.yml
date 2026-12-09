@@ -1,0 +1,57 @@
+services:
+  caddy:
+    build:
+      context: ./
+      target: caddy
+      # network: host
+    container_name: caddy
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    environment:
+      - CLOUDFLARE_API_TOKEN=${CF_API_TOKEN}
+      - CROWDSEC_API_KEY=${CROWDSEC_API_KEY}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./conf.d:/etc/caddy/conf.d
+      - caddy-data:/data
+      - caddy-config:/config
+      - caddy-logs:/var/log/caddy
+    networks:
+      crowdsec:
+    security_opt:
+      - no-new-privileges=true
+
+  crowdsec:
+    image: crowdsecurity/crowdsec:latest
+    container_name: crowdsec
+    environment:
+      - GID=1000
+      - COLLECTIONS=crowdsecurity/caddy crowdsecurity/http-cve crowdsecurity/whitelist-good-actors
+      - BOUNCER_KEY_CADDY=${CROWDSEC_API_KEY}
+      - ENROLL_KEY=${CROWDSEC_ENROLLMENT_KEY}
+      - ENROLL_INSTANCE_NAME=proxmox
+      - DISABLE_ONLINE_API=false
+    volumes:
+      - crowdsec-db:/var/lib/crowdsec/data/
+      - ./acquis.yaml:/etc/crowdsec/acquis.yaml
+      - caddy-logs:/var/log/caddy:ro
+    networks:
+      crowdsec:
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges=true
+
+volumes:
+  crowdsec-db:
+  caddy-logs:
+  caddy-data:
+  caddy-config:
+
+networks:
+  crowdsec:
+    driver: bridge

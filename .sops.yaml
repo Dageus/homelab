@@ -1,0 +1,10 @@
+keys:
+  - &laptop age1xewxg8sf4tr8m22dnwe40fc8vunt4fgu7j4xh4sxw9a9nz6ssy4q329rml
+  - &desktop age1lut8udzmgyd4nj8p6pz485u8ae7crv7ck27j0jcn77kqw2k7rfgq0cuhna
+creation_rules:
+  # Common secrets
+  - encrypted_regex: '^(.*(PASSWORD|SECRET|TOKEN|KEY).*)$'
+    key_groups:
+      - age:
+        - *laptop
+        - *desktop
