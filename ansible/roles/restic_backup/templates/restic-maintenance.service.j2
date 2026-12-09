@@ -1,0 +1,12 @@
+# {{ ansible_managed }} (restic_backup role)
+[Unit]
+Description=Restic retention (forget/prune) and integrity check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restic-backup maintenance
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=6h

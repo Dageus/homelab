@@ -1,0 +1,39 @@
+---
+argument_specs:
+  main:
+    short_description: Nightly restic backups of a Proxmox host and its LXC guests (files + database dumps)
+    options:
+      restic_backup_repository: { type: str, required: true }
+      restic_backup_password: { type: str, required: true, no_log: true }
+      restic_backup_s3_access_key_id: { type: str, required: true, no_log: true }
+      restic_backup_s3_secret_access_key: { type: str, required: true, no_log: true }
+      restic_backup_host_name: { type: str }
+      restic_backup_host_paths: { type: list, elements: path }
+      restic_backup_host_excludes: { type: list, elements: str }
+      restic_backup_guests:
+        type: list
+        elements: dict
+        options:
+          name: { type: str, required: true }
+          vmid: { type: int, required: true }
+          type: { type: str, choices: [lxc, qemu], default: lxc }
+          paths: { type: list, elements: path }
+          excludes: { type: list, elements: str }
+          dumps:
+            type: list
+            elements: dict
+            options:
+              engine: { type: str, required: true, choices: [postgres, mariadb, mysql, mongodb, sqlite] }
+              container: { type: str }
+              path: { type: path }
+              name: { type: str }
+      restic_backup_guest_default_paths: { type: list, elements: path }
+      restic_backup_guest_default_excludes: { type: list, elements: str }
+      restic_backup_schedule: { type: str }
+      restic_backup_maintenance_schedule: { type: str }
+      restic_backup_keep_daily: { type: int }
+      restic_backup_keep_weekly: { type: int }
+      restic_backup_keep_monthly: { type: int }
+      restic_backup_check_subset: { type: str }
+      restic_backup_metrics_dir: { type: path }
+      restic_backup_healthcheck_url: { type: str }

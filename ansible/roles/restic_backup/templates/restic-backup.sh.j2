@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }} (restic_backup role)
+#
+# Backs up this Proxmox host and its guests into one restic repository.
+#   restic-backup               nightly plan below      (restic-backup.timer)
+#   restic-backup maintenance   forget/prune + check    (restic-maintenance.timer)
+#
+# Snapshot layout (restic-env snapshots):
+#   --host <proxmox host> --tag files   regular file backup of the host paths
+#   --host <guest>        --tag files   /<guest>.tar: the guest's data folders, streamed with tar
+#   --host <guest>        --tag db      /<container or name>.sql: database dumps
+#   --host <vm>           --tag vm      /vzdump-qemu-<vmid>.vma: live VM backup (vzdump --stdout)
+set -uo pipefail
+
+MODE=${1:-backup}
+METRICS_DIR={{ restic_backup_metrics_dir | quote }}
+STATE_DIR=/var/lib/restic-backup
+HC_URL={{ restic_backup_healthcheck_url | quote }}
+
+set -a
+. /etc/restic-backup/env
+set +a
+
+exec 9>/run/restic-backup.lock
+flock -w 7200 9 || { echo "another restic-backup run holds the lock"; exit 1; }
+
+mkdir -p "$STATE_DIR/last_success" "$METRICS_DIR"
+declare -A M_SUCCESS M_DURATION M_LAST_RUN
+FAILED=()
+MOUNTED=()
+GUEST_ROOT=""
+GUEST_RUNNING=0
+
+cleanup() {
+  local id
+  for id in "${MOUNTED[@]}"; do pct unmount "$id" >/dev/null 2>&1 || true; done
+}
+trap cleanup EXIT
+
+log() { printf '%s %s\n' "$(date -Is)" "$*"; }
+
+ping_hc() {
+  [ -n "$HC_URL" ] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "${2:-}" "$HC_URL$1" || true
+}
+
+job() {
+  local name=$1 start end rc
+  shift
+  start=$(date +%s)
+  log "start $name"
+  "$@"
+  rc=$?
+  end=$(date +%s)
+  if [ "$rc" -eq 0 ]; then
+    echo "$end" > "$STATE_DIR/last_success/${name//[:\/]/_}"
+    log "ok    $name ($((end - start))s)"
+  else
+    FAILED+=("$name")
+    log "FAIL  $name (exit $rc)"
+  fi
+  M_SUCCESS[$name]=$([ "$rc" -eq 0 ] && echo 1 || echo 0)
+  M_DURATION[$name]=$((end - start))
+  M_LAST_RUN[$name]=$end
+}
+
+publish_metrics() {
+  local file="$METRICS_DIR/restic_$MODE.prom" tmp name ts
+  tmp=$(mktemp "$METRICS_DIR/.restic_$MODE.XXXXXX")
+  {
+    echo "# HELP restic_backup_success Whether the last run of this job succeeded."
+    echo "# TYPE restic_backup_success gauge"
+    for name in "${!M_SUCCESS[@]}"; do echo "restic_backup_success{job=\"$name\"} ${M_SUCCESS[$name]}"; done
+    echo "# HELP restic_backup_duration_seconds Duration of the last run of this job."
+    echo "# TYPE restic_backup_duration_seconds gauge"
+    for name in "${!M_DURATION[@]}"; do echo "restic_backup_duration_seconds{job=\"$name\"} ${M_DURATION[$name]}"; done
+    echo "# HELP restic_backup_last_run_timestamp_seconds When this job last ran."
+    echo "# TYPE restic_backup_last_run_timestamp_seconds gauge"
+    for name in "${!M_LAST_RUN[@]}"; do echo "restic_backup_last_run_timestamp_seconds{job=\"$name\"} ${M_LAST_RUN[$name]}"; done
+    echo "# HELP restic_backup_last_success_timestamp_seconds When this job last succeeded."
+    echo "# TYPE restic_backup_last_success_timestamp_seconds gauge"
+    for name in "${!M_SUCCESS[@]}"; do
+      ts="$STATE_DIR/last_success/${name//[:\/]/_}"
+      [ -f "$ts" ] && echo "restic_backup_last_success_timestamp_seconds{job=\"$name\"} $(cat "$ts")"
+    done
+  } > "$tmp"
+  chmod 0644 "$tmp"
+  mv "$tmp" "$file"
+}
+
+guest_root() {
+  local vmid=$1 pid
+  if pct status "$vmid" 2>/dev/null | grep -q running; then
+    pid=$(lxc-info -n "$vmid" -p -H 2>/dev/null)
+    if [ -n "$pid" ]; then
+      GUEST_ROOT="/proc/$pid/root"
+      GUEST_RUNNING=1
+      return 0
+    fi
+  fi
+  pct mount "$vmid" >/dev/null || return 1
+  MOUNTED+=("$vmid")
+  GUEST_ROOT="/var/lib/lxc/$vmid/rootfs"
+  GUEST_RUNNING=0
+}
+
+db_container_mounts() {
+  pct exec "$1" -- docker inspect -f '{% raw %}{{range .Mounts}}{{if eq .Type "volume"}}/var/lib/docker/volumes/{{.Name}}/_data{{else}}{{.Source}}{{end}}{{"\n"}}{{end}}{% endraw %}' "$2" 2>/dev/null
+}
+
+backup_guest_files() {
+  local name=$1 vmid=$2 p c
+  local -a members=() excludes=()
+  guest_root "$vmid" || return 1
+  for p in "${G_PATHS[@]}"; do
+    [ -e "$GUEST_ROOT$p" ] && members+=("${p#/}")
+  done
+  if [ ${#members[@]} -eq 0 ]; then
+    log "      $name: none of ${G_PATHS[*]} exist, nothing to back up"
+    return 0
+  fi
+  for p in "${G_EXCLUDES[@]}"; do excludes+=("--exclude=${p#/}"); done
+  if [ "$GUEST_RUNNING" -eq 1 ]; then
+    for c in "${G_DB_CONTAINERS[@]}"; do
+      while read -r p; do
+        [ -n "$p" ] && excludes+=("--exclude=${p#/}")
+      done < <(db_container_mounts "$vmid" "$c")
+    done
+  fi
+
+  restic backup --quiet --host "$name" --tag files \
+    --stdin-from-command --stdin-filename "$name.tar" -- \
+    sh -c 'tar "$@"; rc=$?; [ "$rc" -le 1 ]' tar \
+      --create --file=- --directory="$GUEST_ROOT" \
+      --one-file-system --numeric-owner --xattrs --acls --anchored \
+      --warning=no-file-changed --warning=no-file-removed \
+      "${excludes[@]}" "${members[@]}"
+}
+
+# dump_docker NAME VMID ENGINE CONTAINER: stream a dump from a database container.
+dump_docker() {
+  local name=$1 vmid=$2 engine=$3 container=$4 cmd
+  case "$engine" in
+    postgres) cmd='exec pg_dumpall --clean --if-exists -U "${POSTGRES_USER:-postgres}"' ;;
+    mariadb|mysql) cmd='d=$(command -v mariadb-dump || command -v mysqldump); exec "$d" --all-databases --single-transaction --routines --events -uroot -p"${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-}}"' ;;
+    mongodb) cmd='exec mongodump --archive --quiet' ;;
+    *) log "      unknown engine '$engine'"; return 2 ;;
+  esac
+  if ! pct status "$vmid" 2>/dev/null | grep -q running; then
+    log "      $name is stopped: no dump (its files are consistent and in the file snapshot)"
+    return 0
+  fi
+  restic backup --quiet --host "$name" --tag db \
+    --stdin-from-command --stdin-filename "$container.sql" -- \
+    pct exec "$vmid" -- docker exec "$container" sh -c "$cmd"
+}
+
+# dump_sqlite NAME VMID PATH DUMPNAME: consistent SQL dump of a SQLite file inside the guest.
+dump_sqlite() {
+  local name=$1 vmid=$2 path=$3 dumpname=$4
+  guest_root "$vmid" || return 1
+  [ -f "$GUEST_ROOT$path" ] || { log "      $GUEST_ROOT$path not found"; return 1; }
+  restic backup --quiet --host "$name" --tag db \
+    --stdin-from-command --stdin-filename "$dumpname.sql" -- \
+    sqlite3 -readonly -bail "$GUEST_ROOT$path" .dump
+}
+
+# backup_vm NAME VMID: a VM's disks can't be read safely from outside while it runs, so use
+# Proxmox's own live backup (vzdump snapshot mode; the guest agent freezes the filesystems),
+# streamed uncompressed so restic can deduplicate it from night to night.
+backup_vm() {
+  local name=$1 vmid=$2
+  restic backup --quiet --host "$name" --tag vm \
+    --stdin-from-command --stdin-filename "vzdump-qemu-$vmid.vma" -- \
+    vzdump "$vmid" --mode snapshot --compress 0 --stdout 1 --quiet 1
+}
+
+backup_host() {
+  restic backup --quiet --host {{ restic_backup_host_name | quote }} --tag files \
+{% for e in restic_backup_host_excludes %}
+    --exclude {{ e | quote }} \
+{% endfor %}
+    {{ restic_backup_host_paths | map('quote') | join(' ') }}
+}
+
+run_plan() {
+  job "{{ restic_backup_host_name }}:files" backup_host
+{% for g in restic_backup_guests | sort(attribute='name') %}
+
+  # ── {{ g.name }} ({{ g.type | default('lxc') }} {{ g.vmid }}) ──
+{%   if (g.type | default('lxc')) == 'qemu' %}
+  job "{{ g.name }}:vm" backup_vm {{ g.name | quote }} {{ g.vmid }}
+{%   else %}
+  G_PATHS=({{ (g.paths | default([], true) or restic_backup_guest_default_paths) | map('quote') | join(' ') }})
+  G_EXCLUDES=({{ (restic_backup_guest_default_excludes + (g.excludes | default([], true))) | unique | map('quote') | join(' ') }})
+  G_DB_CONTAINERS=({{ g.dumps | default([], true) | selectattr('container', 'defined') | map(attribute='container') | map('quote') | join(' ') }})
+{%     for d in g.dumps | default([], true) %}
+{%       if d.engine == 'sqlite' %}
+  job "{{ g.name }}:db:{{ d.name | default(d.path | basename) }}" dump_sqlite {{ g.name | quote }} {{ g.vmid }} {{ d.path | quote }} {{ d.name | default(d.path | basename) | quote }}
+{%       else %}
+  job "{{ g.name }}:db:{{ d.container }}" dump_docker {{ g.name | quote }} {{ g.vmid }} {{ d.engine | quote }} {{ d.container | quote }}
+{%       endif %}
+{%     endfor %}
+  job "{{ g.name }}:files" backup_guest_files {{ g.name | quote }} {{ g.vmid }}
+{%   endif %}
+{% endfor %}
+}
+
+maintenance() {
+  job "forget" restic forget --quiet --prune \
+    --keep-daily {{ restic_backup_keep_daily }} \
+    --keep-weekly {{ restic_backup_keep_weekly }} \
+    --keep-monthly {{ restic_backup_keep_monthly }}
+  job "check" restic check --read-data-subset={{ restic_backup_check_subset | quote }}
+}
+
+case "$MODE" in
+  backup)
+    ping_hc /start
+    run_plan
+    ;;
+  maintenance)
+    maintenance
+    ;;
+  *)
+    echo "usage: $0 [backup|maintenance]" >&2
+    exit 2
+    ;;
+esac
+
+publish_metrics
+
+if [ ${#FAILED[@]} -gt 0 ]; then
+  log "failed: ${FAILED[*]}"
+  [ "$MODE" = backup ] && ping_hc /fail "failed: ${FAILED[*]}"
+  exit 1
+fi
+[ "$MODE" = backup ] && ping_hc ""
+log "done"

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -a
+. /etc/restic-backup/env
+set +a
+exec restic "$@"

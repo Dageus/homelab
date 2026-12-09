@@ -1,0 +1,52 @@
+---
+# Repository (required)
+# e.g. s3:https://<account>.eu.r2.cloudflarestorage.com/<bucket>/restic
+restic_backup_repository: ""
+
+# host in vault
+restic_backup_password: ""
+restic_backup_s3_access_key_id: ""
+restic_backup_s3_secret_access_key: ""
+
+# Proxmox host itself
+restic_backup_host_name: "{{ inventory_hostname }}"
+restic_backup_host_paths:
+  - /etc
+  - /root
+restic_backup_host_excludes: []
+
+# Guests
+# Built by the playbook from the inventory; each item:
+#   name: vaultwarden
+#   vmid: 101
+#   type: lxc
+#   paths: [/opt, ...]
+#   excludes: [/opt/x/cache]
+#   dumps:
+#     - { engine: postgres, container: immich_postgres }
+#     - { engine: sqlite, path: /opt/vaultwarden/vw-data/db.sqlite3, name: vaultwarden }
+restic_backup_guests: []
+restic_backup_guest_default_paths:
+  - /opt
+  - /docker
+  - /srv
+  - /root
+  - /home
+  - /etc
+  - /var/lib/docker/volumes
+restic_backup_guest_default_excludes:
+  - "*/.cache"
+  - "*/node_modules"
+
+# Schedule
+restic_backup_schedule: "*-*-* 03:30:00"
+restic_backup_maintenance_schedule: "Sun *-*-* 05:00:00"
+restic_backup_keep_daily: 7
+restic_backup_keep_weekly: 4
+restic_backup_keep_monthly: 12
+restic_backup_check_subset: "2%"
+
+# Metrics
+restic_backup_metrics_dir: /var/lib/prometheus/node-exporter
+# Optional healthchecks.io-style URL: pinged with /start, success, and /fail.
+restic_backup_healthcheck_url: ""

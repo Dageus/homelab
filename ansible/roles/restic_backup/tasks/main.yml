@@ -1,0 +1,108 @@
+---
+- name: Require repository and credentials
+  ansible.builtin.assert:
+    that:
+      - restic_backup_repository | length > 0
+      - restic_backup_password | length > 0
+      - restic_backup_s3_access_key_id | length > 0
+      - restic_backup_s3_secret_access_key | length > 0
+    fail_msg: >-
+      Set restic_backup_repository and the vault values restic_backup_password,
+      restic_backup_s3_access_key_id and restic_backup_s3_secret_access_key.
+    quiet: true
+
+- name: Validate the guest list
+  ansible.builtin.assert:
+    that:
+      - item.name is defined and item.vmid is defined
+      - item.dumps | default([], true) | rejectattr('engine', 'in', ['postgres', 'mariadb', 'mysql', 'mongodb', 'sqlite']) | list | length == 0
+      - item.dumps | default([], true) | selectattr('engine', 'eq', 'sqlite') | rejectattr('path', 'defined') | list | length == 0
+      - item.dumps | default([], true) | rejectattr('engine', 'eq', 'sqlite') | rejectattr('container', 'defined') | list | length == 0
+    fail_msg: "{{ item.name | default(item) }}: dumps need engine postgres|mariadb|mysql|mongodb (+ container) or sqlite (+ path)"
+    quiet: true
+  loop: "{{ restic_backup_guests }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: Install restic and helpers
+  ansible.builtin.apt:
+    name: [restic, sqlite3, curl]
+    state: present
+
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/restic-backup, mode: "0700" }
+    - { path: /var/lib/restic-backup, mode: "0700" }
+    - { path: /var/cache/restic, mode: "0700" }
+    - { path: "{{ restic_backup_metrics_dir }}", mode: "0755" }
+
+- name: Write repository password
+  ansible.builtin.copy:
+    content: "{{ restic_backup_password }}\n"
+    dest: /etc/restic-backup/password
+    mode: "0600"
+  no_log: true
+
+- name: Write repository environment
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/restic-backup/env
+    mode: "0600"
+  no_log: true
+
+- name: Install the backup script
+  ansible.builtin.template:
+    src: restic-backup.sh.j2
+    dest: /usr/local/sbin/restic-backup
+    mode: "0750"
+    validate: bash -n %s
+    comment_start_string: "<#"
+    comment_end_string: "#>"
+
+- name: Install restic-env
+  ansible.builtin.copy:
+    src: restic-env
+    dest: /usr/local/sbin/restic-env
+    mode: "0750"
+
+- name: Install systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - restic-backup.service
+    - restic-backup.timer
+    - restic-maintenance.service
+    - restic-maintenance.timer
+  notify: Reload systemd
+
+- name: Apply unit changes before enabling timers
+  ansible.builtin.meta: flush_handlers
+
+- name: Initialise the repository if it doesn't exist yet
+  block:
+    - name: Check the repository
+      ansible.builtin.command: /usr/local/sbin/restic-env cat config
+      register: restic_backup_repo_check
+      changed_when: false
+      failed_when: restic_backup_repo_check.rc not in [0, 10]
+
+    - name: Create the repository
+      ansible.builtin.command: /usr/local/sbin/restic-env init
+      when: restic_backup_repo_check.rc == 10
+      changed_when: true
+
+- name: Enable timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - restic-backup.timer
+    - restic-maintenance.timer
+  ignore_errors: "{{ ansible_check_mode }}"

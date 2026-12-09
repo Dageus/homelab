@@ -1,0 +1,12 @@
+# {{ ansible_managed }} (restic_backup role)
+[Unit]
+Description=Restic backup of the Proxmox host and its guests
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restic-backup backup
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=6h

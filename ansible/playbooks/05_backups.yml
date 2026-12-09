@@ -1,0 +1,28 @@
+---
+- name: Back up the Proxmox host and its guests with restic
+  hosts: proxmox_nodes
+  become: true
+
+  pre_tasks:
+    - name: Build the guest list
+      ansible.builtin.set_fact:
+        restic_backup_guests: >-
+          {{ (restic_backup_guests | default([]))
+             + ([{
+                  'name': item.key,
+                  'vmid': item.value.vm_id | int,
+                  'type': item.value.type,
+                  'paths': _cfg.paths | default([]),
+                  'excludes': _cfg.excludes | default([]),
+                  'dumps': _cfg.dumps | default([]),
+                }] if _cfg.enabled | default(true) else []) }}
+      loop: "{{ tf_guests | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      vars:
+        _host_vars_file: "{{ inventory_dir }}/host_vars/{{ item.key }}.yml"
+        _file_cfg: "{{ (lookup('ansible.builtin.file', _host_vars_file, errors='ignore') or '{}') | from_yaml }}"
+        _cfg: "{{ (hostvars[item.key] | default({})).backup | default(_file_cfg.backup | default({})) }}"
+
+  roles:
+    - role: restic_backup
