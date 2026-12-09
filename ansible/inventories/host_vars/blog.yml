@@ -1,5 +1,0 @@
-services:
-  - port: 80
-    subdomain: blog
-    icon: sh:hugo
-    auth_type: none
