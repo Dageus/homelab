@@ -11,8 +11,6 @@
     state: present
     update_cache: yes
 
-# Docker's default json-file log driver never rotates: one chatty container filled Syncthing's
-# whole disk. "local" rotates (and compresses) by default; these limits keep it small.
 - name: Rotate container logs
   ansible.builtin.copy:
     dest: /etc/docker/daemon.json
@@ -36,11 +34,13 @@
     state: directory
     mode: '0755'
 
-# apps/<service>/ is copied as-is, except secrets/: those files are sops-encrypted in git and are
-# decrypted on the controller into the place the compose file expects (secrets/.env -> .env).
 - name: List the app's files
   ansible.builtin.set_fact:
-    _app_files: "{{ query('community.general.filetree', app_config_path ~ '/' ~ service_name) }}"
+    _app_files: >-
+      {{ query('community.general.filetree', app_config_path ~ '/' ~ service_name)
+         | rejectattr('path', 'in', docker_service_skip)
+         | rejectattr('path', 'match', '^(' ~ (docker_service_skip | map('regex_escape') | join('|') | default('$^', true)) ~ ')/')
+         | list }}
 
 - name: Create the app's directories
   ansible.builtin.file:
@@ -86,7 +86,6 @@
     state: present
     remove_orphans: yes
     pull: "{{ docker_service_pull }}"
-    # Log settings only apply to new containers: recreate once when they change.
     recreate: "{{ 'always' if docker_daemon_config is changed else 'auto' }}"
   register: output
   when: start_container
