@@ -7,3 +7,8 @@ services:
     subdomain: n8n
     icon: sh:n8n
     title: n8n
+
+# The VM holds nothing worth keeping yet (2026-12-13); back it up again once n8n has real
+# workflows, ideally after moving it into an LXC with its data in a normal folder.
+backup:
+  enabled: false
