@@ -50,7 +50,8 @@ locals {
     immich = {
       vm_id           = 107
       ip_suffix       = 210
-      memory          = 2048
+      memory          = 4096
+      cores           = 4
       disk_size       = 15
       gpu_passthrough = true
       tags            = ["terraform", "ansible", "docker", "media", "external_disk"]
@@ -89,6 +90,7 @@ locals {
       vm_id      = 111
       ip_suffix  = 202
       memory     = 4096
+      cores      = 2
       disk_size  = 50
       enable_tun = true
       tags       = ["terraform", "ansible", "docker", "media", "external_disk"]
@@ -228,6 +230,7 @@ module "lxc" {
     vm_id        = try(each.value.vm_id, null)
     ip_suffix    = tostring(each.value.ip_suffix)
     memory       = each.value.memory
+    cores        = try(each.value.cores, 1)
     disk_size    = each.value.disk_size
     tags         = each.value.tags
     mount_points = try(each.value.mount_points, [])

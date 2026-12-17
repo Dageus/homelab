@@ -39,6 +39,7 @@ variable "container" {
     vm_id     = optional(number)
     ip_suffix = string
     memory    = number
+    cores     = optional(number, 1)
     disk_size = number
     tags      = list(string)
     mount_points = optional(list(object({

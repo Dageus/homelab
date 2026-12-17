@@ -19,6 +19,10 @@ resource "proxmox_virtual_environment_container" "container" {
     size         = var.container.disk_size
   }
 
+  cpu {
+    cores = var.container.cores
+  }
+
   memory {
     dedicated = var.container.memory
     swap      = 2048
