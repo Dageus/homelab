@@ -2,19 +2,16 @@
 # lxcs
 - import_playbook: apps/lxc/actual_budget.yml
 - import_playbook: apps/lxc/adguard.yml
-# still don't know how to mess with hugo, do this LATER
 - import_playbook: apps/lxc/byte_stash.yml
 - import_playbook: apps/lxc/cloudflared.yml
 - import_playbook: apps/lxc/immich.yml
 - import_playbook: apps/lxc/jellyfin.yml
 - import_playbook: apps/lxc/nextcloud.yml
-- import_playbook: apps/lxc/overleaf.yml
 - import_playbook: apps/lxc/paperless-ngx.yml
 - import_playbook: apps/lxc/portainer.yml
 - import_playbook: apps/lxc/romm.yml
 - import_playbook: apps/lxc/syncthing.yml
 - import_playbook: apps/lxc/vaultwarden.yml
-- import_playbook: apps/lxc/wireguard.yml
 # vms
 - import_playbook: apps/vm/n8n.yml
 # - import_playbook: apps/vm/open_media_vault.yml
