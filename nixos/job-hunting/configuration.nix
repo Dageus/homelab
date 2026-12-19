@@ -6,6 +6,15 @@ let
   dataRoot = "${home}/career-ops-data";
   repo = "https://github.com/career-ops-hq/career-ops";
 
+  # nixpkgs' claude wrapper puts alsa-lib (voice) in LD_LIBRARY_PATH; built against the
+  # system's newer glibc, it crashes the flake's Chromium. Same wrapper without it.
+  claudeCode = pkgs.runCommand "claude-code-no-alsa" { } ''
+    mkdir -p $out/bin
+    grep -v LD_LIBRARY_PATH ${pkgs.claude-code}/bin/claude > $out/bin/claude
+    chmod +x $out/bin/claude
+    grep -q '/bin/.claude-wrapped' $out/bin/claude
+  '';
+
   jobsShell = pkgs.writeShellScriptBin "jobs-shell" ''
     [ $# -gt 0 ] || set -- "''${SHELL:-bash}"
     cd ${careerOps} || exit 1
@@ -122,7 +131,7 @@ in
   };
 
   environment.systemPackages = with pkgs; [
-    claude-code
+    claudeCode
     gh
     git
     tmux
