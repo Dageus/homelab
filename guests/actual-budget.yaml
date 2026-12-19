@@ -1,0 +1,15 @@
+proxmox:
+  vm_id: 112
+  ip_suffix: 200
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 512, disk: 6 }
+  tags: [terraform, ansible, docker, finance]
+
+services:
+  - port: 5006
+    subdomain: actual
+    icon: sh:actualbudget
+    title: Actual Budget
+    auth_type: proxy

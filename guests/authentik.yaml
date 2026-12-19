@@ -1,3 +1,12 @@
+proxmox:
+  vm_id: 120
+  ip_suffix: 222
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 1024, disk: 16 }
+  tags: [terraform, ansible, docker, authentication]
+
 services:
   - port: 9000
     subdomain: auth

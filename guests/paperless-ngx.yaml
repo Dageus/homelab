@@ -1,3 +1,14 @@
+proxmox:
+  vm_id: 108
+  ip_suffix: 215
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 2048, disk: 6 }
+  tags: [terraform, ansible, docker, media]
+  mounts:
+    - { volume: /mnt/ssd/paperless, path: /mnt/paperless_ngx_data }
+
 services:
   - port: 8000
     subdomain: paperless

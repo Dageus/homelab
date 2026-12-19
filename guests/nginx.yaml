@@ -1,0 +1,9 @@
+proxmox:
+  enabled: false
+  ip_suffix: 213
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 512, disk: 6 }
+  tags: [terraform, ansible, docker, proxy]
+

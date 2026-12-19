@@ -1,0 +1,8 @@
+proxmox:
+  vm_id: 114
+  ip_suffix: 203
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 512, disk: 6 }
+  tags: [terraform, ansible, docker]

@@ -1,0 +1,17 @@
+proxmox:
+  vm_id: 121
+  ip_suffix: 221
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 1024, disk: 6 }
+  tags: [terraform, ansible, docker, mgmt]
+
+services:
+  - subdomain: status
+    port: 8080
+    icon: sh:gatus
+    auth_type: none
+    disable_logs: true
+    headers_up:
+      X-Real-IP: "{remote_host}"

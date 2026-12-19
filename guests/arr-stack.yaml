@@ -1,3 +1,15 @@
+proxmox:
+  vm_id: 111
+  ip_suffix: 202
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 4096, cores: 2, disk: 50 }
+  enable_tun: true
+  tags: [terraform, ansible, docker, media, external_disk]
+  mounts:
+    - { volume: /mnt/ssd/arr/, path: /data }
+
 services:
   - subdomain: qbit
     port: 8080

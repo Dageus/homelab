@@ -1,3 +1,10 @@
+proxmox:
+  vm_id: 122
+  ip_suffix: 208
+  type: lxc
+  os: nixos
+  # the rest is in terraform/proxmox/lxc_job_hunting.tf.
+
 backup:
   paths:
     - /home
