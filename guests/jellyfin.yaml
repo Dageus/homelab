@@ -1,0 +1,22 @@
+proxmox:
+  vm_id: 104
+  ip_suffix: 211
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 2048, disk: 30 }
+  gpu_passthrough: true
+  tags: [terraform, ansible, docker, media, external_disk]
+  mounts:
+    - { volume: /mnt/ssd/arr/media, path: /arr/media }
+
+services:
+  - port: 8096
+    subdomain: jellyfin
+    icon: sh:jellyfin
+    auth_type: oidc
+
+backup:
+  excludes:
+    - /docker/appdata/jellyfin/cache
+    - /docker/appdata/jellyfin/log

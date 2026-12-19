@@ -1,0 +1,6 @@
+proxmox:
+  vm_id: 201
+  ip_suffix: 224
+  type: lxc
+  os: debian
+  # The rest is in terraform/proxmox/lxc_terraria.tf.

@@ -1,0 +1,22 @@
+proxmox:
+  vm_id: 117
+  ip_suffix: 218
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 512, disk: 6 }
+  tags: [terraform, ansible, docker, media, external_disk]
+  mounts:
+    - { volume: /mnt/ssd/syncthing, path: /mnt/syncthing_data }
+
+services:
+  - port: 8834
+    subdomain: sync
+    icon: sh:syncthing
+    title: Syncthing
+    auth_type: proxy
+
+dir_perms:
+  - path: /mnt/syncthing_data
+    owner: "1000"
+    group: "1000"

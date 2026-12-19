@@ -1,0 +1,18 @@
+proxmox:
+  ip_suffix: 223
+  type: qemu
+  os: debian
+  # the rest is in terraform/proxmox/vm_n8n.tf.
+
+ansible_host: "{{ tf_guests['n8n'].lan_ip }}"
+
+ansible_user: debian
+
+services:
+  - port: 5678
+    subdomain: n8n
+    icon: sh:n8n
+    title: n8n
+
+backup:
+  enabled: false

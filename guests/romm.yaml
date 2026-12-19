@@ -1,0 +1,16 @@
+proxmox:
+  vm_id: 110
+  ip_suffix: 217
+  type: lxc
+  os: debian
+  template: docker
+  resources: { memory: 1024, disk: 6 }
+  tags: [terraform, ansible, docker, games, external_disk]
+  mounts:
+    - { volume: /mnt/ssd/romm, path: /mnt/romm_data }
+
+services:
+  - port: 80
+    subdomain: romm
+    icon: sh:romm
+    auth_type: proxy
