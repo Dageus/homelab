@@ -28,6 +28,7 @@ argument_specs:
               path: { type: path }
               name: { type: str }
       restic_backup_guest_default_paths: { type: list, elements: path }
+      restic_backup_exclude_marker: { type: str }
       restic_backup_guest_default_excludes: { type: list, elements: str }
       restic_backup_schedule: { type: str }
       restic_backup_maintenance_schedule: { type: str }

@@ -133,6 +133,7 @@ backup_guest_files() {
     sh -c 'tar "$@"; rc=$?; [ "$rc" -le 1 ]' tar \
       --create --file=- --directory="$GUEST_ROOT" \
       --one-file-system --numeric-owner --xattrs --acls --anchored \
+      --exclude-tag-all={{ restic_backup_exclude_marker | quote }} \
       --warning=no-file-changed --warning=no-file-removed \
       "${excludes[@]}" "${members[@]}"
 }
@@ -156,13 +157,22 @@ dump_docker() {
 }
 
 # dump_sqlite NAME VMID PATH DUMPNAME: consistent SQL dump of a SQLite file inside the guest.
+# Running guest: dump inside it. SQLite resolves symlinks in database paths, so a host path
+# through /proc/<pid>/root turns into a host path that doesn't exist ("unable to open").
+# Stopped guest: pct mount gives a real path on the host, so the host's sqlite3 works.
 dump_sqlite() {
   local name=$1 vmid=$2 path=$3 dumpname=$4
-  guest_root "$vmid" || return 1
-  [ -f "$GUEST_ROOT$path" ] || { log "      $GUEST_ROOT$path not found"; return 1; }
-  restic backup --quiet --host "$name" --tag db \
-    --stdin-from-command --stdin-filename "$dumpname.sql" -- \
-    sqlite3 -readonly -bail "$GUEST_ROOT$path" .dump
+  if pct status "$vmid" 2>/dev/null | grep -q running; then
+    restic backup --quiet --host "$name" --tag db \
+      --stdin-from-command --stdin-filename "$dumpname.sql" -- \
+      pct exec "$vmid" -- sqlite3 -readonly -bail "$path" .dump
+  else
+    guest_root "$vmid" || return 1
+    [ -f "$GUEST_ROOT$path" ] || { log "      $GUEST_ROOT$path not found"; return 1; }
+    restic backup --quiet --host "$name" --tag db \
+      --stdin-from-command --stdin-filename "$dumpname.sql" -- \
+      sqlite3 -readonly -bail "$GUEST_ROOT$path" .dump
+  fi
 }
 
 # backup_vm NAME VMID: a VM's disks can't be read safely from outside while it runs, so use
@@ -177,6 +187,7 @@ backup_vm() {
 
 backup_host() {
   restic backup --quiet --host {{ restic_backup_host_name | quote }} --tag files \
+    --exclude-if-present {{ restic_backup_exclude_marker | quote }} \
 {% for e in restic_backup_host_excludes %}
     --exclude {{ e | quote }} \
 {% endfor %}

@@ -50,6 +50,9 @@ backup:
 
 `paths` replaces the default folder list; `excludes` takes absolute paths or tar wildcards.
 
+**Skip a folder anywhere** (host or guest) by dropping a `.nobackup` file in it, e.g. for
+re-downloadable installers: `touch "/mnt/ssd/common/Some Installer/.nobackup"`.
+
 ## Restoring
 
 `restic-env` is `restic` with the repository loaded:
