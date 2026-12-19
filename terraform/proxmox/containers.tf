@@ -2,204 +2,48 @@ locals {
   lan_prefix      = "192.168.1"
   internal_prefix = "10.10.10"
 
+  guests_dir = "${path.module}/../../guests"
+  guest_specs = { for f in fileset(local.guests_dir, "*.yaml") : trimsuffix(f, ".yaml") => try(yamldecode(file("${local.guests_dir}/${f}")).proxmox, {}) }
+
   containers = {
-    vaultwarden = {
-      vm_id     = 101
-      ip_suffix = 219
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker"]
-    }
-    nextcloud = {
-      vm_id     = 102
-      ip_suffix = 212
-      memory    = 2048
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "media", "external_disk"]
+    for name, g in local.guest_specs : name => {
+      enabled         = try(g.enabled, true)
+      vm_id           = try(g.vm_id, null)
+      ip_suffix       = try(g.ip_suffix, null)
+      memory          = try(g.resources.memory, null)
+      cores           = try(g.resources.cores, 1)
+      disk_size       = try(g.resources.disk, null)
+      gpu_passthrough = try(g.gpu_passthrough, false)
+      enable_tun      = try(g.enable_tun, false)
+      tags            = try(g.tags, [])
       mount_points = [
-        { volume = "/mnt/ssd/nextcloud", path = "/nextcloud_data" },
-        { volume = "/mnt/ssd/common", path = "/common" },
-        { volume = "/mnt/ssd/arr/media/music", path = "/music", read_only = true },
+        for m in try(g.mounts, []) : { volume = m.volume, path = m.path, read_only = try(m.read_only, false) }
       ]
-    }
-    cloudflared = {
-      vm_id     = 103
-      ip_suffix = 206
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "cloudflare", "tunnel"]
-    }
-    jellyfin = {
-      vm_id           = 104
-      ip_suffix       = 211
-      memory          = 2048
-      disk_size       = 30
-      gpu_passthrough = true
-      tags            = ["terraform", "ansible", "docker", "media", "external_disk"]
-      mount_points = [
-        { volume = "/mnt/ssd/arr/media", path = "/arr/media" },
-      ]
-    }
-    caddy = {
-      vm_id     = 105
-      ip_suffix = 205
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "proxy"]
-    }
-    immich = {
-      vm_id           = 107
-      ip_suffix       = 210
-      memory          = 4096
-      cores           = 4
-      disk_size       = 15
-      gpu_passthrough = true
-      tags            = ["terraform", "ansible", "docker", "media", "external_disk"]
-      mount_points = [
-        { volume = "/mnt/ssd/immich", path = "/immich_data" },
-      ]
-    }
-    paperless-ngx = {
-      vm_id     = 108
-      ip_suffix = 215
-      memory    = 2048
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "media"]
-      mount_points = [
-        { volume = "/mnt/ssd/paperless", path = "/mnt/paperless_ngx_data" },
-      ]
-    }
-    wireguard = {
-      vm_id     = 109
-      ip_suffix = 220
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "vpn"]
-    }
-    romm = {
-      vm_id     = 110
-      ip_suffix = 217
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "games", "external_disk"]
-      mount_points = [
-        { volume = "/mnt/ssd/romm", path = "/mnt/romm_data" },
-      ]
-    }
-    arr-stack = {
-      vm_id      = 111
-      ip_suffix  = 202
-      memory     = 4096
-      cores      = 2
-      disk_size  = 50
-      enable_tun = true
-      tags       = ["terraform", "ansible", "docker", "media", "external_disk"]
-      mount_points = [
-        { volume = "/mnt/ssd/arr/", path = "/data" },
-      ]
-    }
-    actual-budget = {
-      vm_id     = 112
-      ip_suffix = 200
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "finance"]
-    }
-    overleaf = {
-      vm_id     = 113
-      ip_suffix = 214
-      memory    = 2048
-      disk_size = 20
-      tags      = ["terraform", "ansible", "docker"]
-    }
-    blog = {
-      vm_id     = 114
-      ip_suffix = 203
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker"]
-    }
-    glance = {
-      vm_id     = 115
-      ip_suffix = 209
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker"]
-    }
-    adguard = {
-      vm_id     = 116
-      ip_suffix = 201
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "vpn"]
-    }
-    syncthing = {
-      vm_id     = 117
-      ip_suffix = 218
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "media", "external_disk"]
-      mount_points = [
-        { volume = "/mnt/ssd/syncthing", path = "/mnt/syncthing_data" },
-      ]
-    }
-    authentik = {
-      vm_id     = 120
-      ip_suffix = 222
-      memory    = 1024
-      disk_size = 16
-      tags      = ["terraform", "ansible", "docker", "authentication"]
-    }
-    gatus = {
-      vm_id     = 121
-      ip_suffix = 221
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "mgmt"]
-    }
-
-    # === disabled
-    bytestash = {
-      enabled   = false
-      ip_suffix = 204
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker"]
-    }
-    filebrowser = {
-      enabled   = false
-      ip_suffix = 207
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "media", "external_disk"]
-    }
-    nginx = {
-      enabled   = false
-      ip_suffix = 213
-      memory    = 512
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "proxy"]
-    }
-    portainer = {
-      enabled   = false
-      ip_suffix = 216
-      memory    = 1024
-      disk_size = 6
-      tags      = ["terraform", "ansible", "docker", "mgmt"]
-    }
+    } if try(g.template, null) == "docker"
   }
 
+  # vm_n8n.tf, lxc_job_hunting.tf, lxc_terraria.tf
   standalone_guests = {
-    n8n         = { ip_suffix = 223, os = "debian", type = "qemu" }
-    job-hunting = { ip_suffix = 208, os = "nixos", type = "lxc" }
-    terraria    = { ip_suffix = 224, os = "debian", type = "lxc" }
+    for name, g in local.guest_specs : name => {
+      vm_id     = try(g.vm_id, null)
+      ip_suffix = try(g.ip_suffix, null)
+      os        = try(g.os, null)
+      type      = try(g.type, null)
+    } if try(g.template, null) != "docker"
   }
+
+  # A guest file must say what the guest is; Docker LXCs also need their size.
+  invalid_guests = concat(
+    [for name, g in local.guest_specs : "${name}: needs proxmox.ip_suffix, proxmox.type (lxc|qemu) and proxmox.os" if !can(tonumber(g.ip_suffix)) || !contains(["lxc", "qemu"], try(g.type, "")) || try(g.os, null) == null],
+    [for name, c in local.containers : "${name}: needs proxmox.resources.memory and proxmox.resources.disk" if c.memory == null || c.disk_size == null],
+  )
+  all_vm_ids = [for g in values(local.guest_specs) : g.vm_id if try(g.vm_id, null) != null]
 
   enabled_containers = { for name, c in local.containers : name => c if try(c.enabled, true) }
 
   all_ip_suffixes = concat(
     [for c in values(local.containers) : tonumber(c.ip_suffix)],
-    [for g in values(local.standalone_guests) : g.ip_suffix],
+    [for g in values(local.standalone_guests) : tonumber(g.ip_suffix)],
   )
 
   shared          = yamldecode(file("${path.module}/../../shared_vars.yaml"))
@@ -214,7 +58,7 @@ locals {
     for m in local.bind_mounts : "${m.guest}: ${m.volume}"
     if !anytrue([for f in local.storage_folders : m.volume == f || startswith(m.volume, "${f}/")])
   ]
-  invalid_hostnames = [for name in keys(local.containers) : name if !can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", name))]
+  invalid_hostnames = [for name in keys(local.guest_specs) : name if !can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", name))]
 }
 
 module "lxc" {
@@ -288,6 +132,16 @@ output "guests" {
   precondition {
     condition     = length(local.all_ip_suffixes) == length(distinct(local.all_ip_suffixes))
     error_message = "Two guests share an IP suffix: ${join(", ", [for s in distinct(local.all_ip_suffixes) : s if length([for x in local.all_ip_suffixes : x if x == s]) > 1])}"
+  }
+
+  precondition {
+    condition     = length(local.invalid_guests) == 0
+    error_message = "Invalid guest files in guests/: ${join("; ", local.invalid_guests)}"
+  }
+
+  precondition {
+    condition     = length(local.all_vm_ids) == length(distinct(local.all_vm_ids))
+    error_message = "Two guest files share a vm_id."
   }
 
   precondition {

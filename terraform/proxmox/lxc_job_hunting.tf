@@ -21,7 +21,7 @@ resource "proxmox_virtual_environment_file" "nixos_job_hunting_template" {
 
 resource "proxmox_virtual_environment_container" "job_hunting" {
   node_name   = var.proxmox_node
-  vm_id       = 122
+  vm_id       = local.standalone_guests["job-hunting"].vm_id
   description = "NixOS LXC: job-hunting-suite (daily scan + prune, tmux with Claude Code)"
   tags        = ["terraform", "nixos", "jobs"]
 
