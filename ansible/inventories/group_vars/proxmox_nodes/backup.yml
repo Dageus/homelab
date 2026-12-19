@@ -8,6 +8,7 @@ restic_backup_host_paths:
   - /etc
   - /root
   - /mnt/ssd
+  - /srv/appdata
 restic_backup_host_excludes:
   - /mnt/ssd/arr
   - /mnt/ssd/immich/encoded-video
