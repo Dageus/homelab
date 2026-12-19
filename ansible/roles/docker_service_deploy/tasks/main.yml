@@ -77,8 +77,8 @@
     owner: "{{ item.owner }}"
     group: "{{ item.group }}"
     recurse: yes
-  loop: "{{ app_dir_perms | default([]) }}"
-  when: app_dir_perms is defined
+  loop: "{{ dir_perms | default([]) }}"
+  when: dir_perms is defined
 
 - name: Deploy the containers via docker compose
   community.docker.docker_compose_v2:
