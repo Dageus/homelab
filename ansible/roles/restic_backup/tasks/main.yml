@@ -24,6 +24,21 @@
   loop_control:
     label: "{{ item.name | default('?') }}"
 
+# SQLite dumps of running guests run inside the guest (see dump_sqlite in the script).
+- name: Make sure guests with SQLite dumps have sqlite3
+  ansible.builtin.command: >
+    pct exec {{ item.vmid }} -- sh -c
+    'command -v sqlite3 >/dev/null || { apt-get update -qq && apt-get install -y -qq sqlite3 && echo installed; }'
+  loop: "{{ restic_backup_guests | selectattr('type', 'eq', 'lxc') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.dumps | default([], true) | selectattr('engine', 'eq', 'sqlite') | list | length > 0
+  register: restic_backup_guest_sqlite
+  changed_when: "'installed' in restic_backup_guest_sqlite.stdout"
+  failed_when:
+    - restic_backup_guest_sqlite.rc != 0
+    - "'not running' not in restic_backup_guest_sqlite.stderr"
+
 - name: Install restic and helpers
   ansible.builtin.apt:
     name: [restic, sqlite3, curl]

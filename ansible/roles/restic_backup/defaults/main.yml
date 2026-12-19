@@ -34,6 +34,10 @@ restic_backup_guest_default_paths:
   - /home
   - /etc
   - /var/lib/docker/volumes
+# Any folder holding this file is skipped, on the host and in guests (e.g. re-downloadable
+# installers):  touch "/mnt/ssd/common/Some Installer/.nobackup"
+restic_backup_exclude_marker: .nobackup
+
 restic_backup_guest_default_excludes:
   - "*/.cache"
   - "*/node_modules"
