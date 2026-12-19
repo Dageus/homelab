@@ -5,7 +5,7 @@ import {
 
 resource "proxmox_virtual_environment_container" "terraria" {
   node_name   = var.proxmox_node
-  vm_id       = 201
+  vm_id       = local.standalone_guests.terraria.vm_id
   description = "Terraria server (game server configured manually inside)"
   tags        = ["terraform", "debian", "games"]
 
